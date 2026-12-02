@@ -47,7 +47,7 @@ export class ErrorBoundary extends React.Component<
     const upgradeUrl = `https://console.firebase.google.com/project/${FIREBASE_META.projectId}/firestore/databases/${FIREBASE_META.firestoreDatabaseId}/data?openUpgradeDialog=true`;
 
     return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-[#0A0A0B] text-neutral-900 dark:text-neutral-100 flex items-center justify-center p-6">
+      <div className="min-h-screen bg-neutral-50 dark:bg-[#111111] text-neutral-900 dark:text-neutral-100 flex items-center justify-center p-6">
         <div className="w-full max-w-lg p-6 sm:p-8 rounded-2xl bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 space-y-5">
           <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-600 flex items-center justify-center">
             <AlertTriangle className="w-6 h-6" />
@@ -97,7 +97,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[44px] px-5 rounded-xl bg-[#FF6B1A] hover:bg-[#EA580C] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[44px] px-5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Reload Console</span>

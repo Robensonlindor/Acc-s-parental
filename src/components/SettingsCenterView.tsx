@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BellRing,
@@ -126,6 +126,12 @@ export function SettingsCenterView({
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [newEmail, setNewEmail] = useState(user.email);
+
+  useEffect(() => {
+    setFullName(user.fullName);
+    setFamilyName(user.familyName);
+    setNewEmail(user.email);
+  }, [user.id, user.fullName, user.familyName, user.email]);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [savingCredentials, setSavingCredentials] = useState(false);
@@ -186,8 +192,24 @@ export function SettingsCenterView({
           l.action.includes('AUTH') ||
           l.action.includes('SESSION') ||
           l.action.includes('2FA') ||
-          l.action.includes('CREDENTIALS')
+          l.action.includes('CREDENTIALS') ||
+          l.action.includes('auth.') ||
+          l.action.includes('credentials_updated')
       ),
+    [securityLogs]
+  );
+
+  const deviceAccessHistory = useMemo(
+    () =>
+      securityLogs
+        .filter(
+          (l) =>
+            l.resource_type === 'child_device' ||
+            l.resource_type === 'pairing' ||
+            l.action.toLowerCase().includes('device') ||
+            l.action.toLowerCase().includes('pairing')
+        )
+        .slice(0, 10),
     [securityLogs]
   );
 
@@ -852,6 +874,32 @@ export function SettingsCenterView({
                   </div>
                 )}
               </div>
+
+              {/* Device Access History */}
+              <div className="p-6 rounded-2xl bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold text-base">Device Access & Enrollment History</h2>
+                    <p className="text-xs text-neutral-500">Recent pairing approvals, device authorizations, and sync access</p>
+                  </div>
+                  <Clock className="w-4 h-4 text-[#F97316]" />
+                </div>
+                {deviceAccessHistory.length === 0 ? (
+                  <p className="text-xs text-neutral-500">No device access events recorded yet.</p>
+                ) : (
+                  <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    {deviceAccessHistory.map((evt) => (
+                      <div key={evt.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-mono font-semibold truncate">{evt.action}</p>
+                          <p className="text-neutral-500 truncate">{evt.actor_email || 'device_agent'}</p>
+                        </div>
+                        <span className="font-mono text-neutral-400 shrink-0">{formatRelativeTime(evt.created_at)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -961,6 +1009,45 @@ export function SettingsCenterView({
               >
                 Configure Gmail & Categories
               </button>
+            </div>
+          </div>
+
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 space-y-4">
+            <div>
+              <h2 className="font-semibold text-base">Alert Category Preferences</h2>
+              <p className="text-xs text-neutral-500">Control real-time email & console alert triggers across your family devices</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(
+                [
+                  ['notifyDeviceConnected', 'Device Connection Alerts', emailSettings.notifyDeviceConnected],
+                  ['notifyDeviceDisconnected', 'Disconnection Alerts', emailSettings.notifyDeviceDisconnected],
+                  ['notifyScreenTimeLimit', 'Screen-Time Limit Alerts', emailSettings.notifyScreenTimeLimit],
+                  ['notifySecurityAlert', 'Security Alerts', emailSettings.notifySecurityAlert],
+                  ['notifyPairingRequested', 'Pairing Notifications', emailSettings.notifyPairingRequested],
+                  ['notifyParentalAlert', 'Parental Control Alerts', emailSettings.notifyParentalAlert],
+                ] as const
+              ).map(([field, label, active]) => (
+                <button
+                  key={field}
+                  type="button"
+                  onClick={() =>
+                    updateEmailSettingsAction(workspaceCtx, { [field]: !active })
+                      .then(() => pushToast({ type: 'success', title: `${label} ${!active ? 'enabled' : 'paused'}` }))
+                      .catch(() => {})
+                  }
+                  className={`min-h-[46px] px-4 rounded-xl border text-left flex items-center justify-between gap-2 text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-orange-50/70 dark:bg-orange-950/20 border-[#F97316]/50 text-neutral-900 dark:text-white'
+                      : 'bg-neutral-50 dark:bg-[#111111] border-neutral-200 dark:border-neutral-800 text-neutral-500'
+                  }`}
+                >
+                  <span className="truncate">{label}</span>
+                  <span className={`shrink-0 ${active ? 'text-[#F97316]' : 'text-neutral-400'}`}>
+                    {active ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
         </div>

@@ -1209,6 +1209,29 @@ export default function App() {
                       ))
                     )}
                   </div>
+
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-semibold text-sm">Recent Device Activity</h2>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('settings', { tab: 'family' })}
+                        className="text-xs font-semibold text-[#F97316] hover:underline cursor-pointer"
+                      >
+                        History
+                      </button>
+                    </div>
+                    {securityLogsHook.data.length === 0 ? (
+                      <p className="text-xs text-neutral-500">No recent device activity logged.</p>
+                    ) : (
+                      securityLogsHook.data.slice(0, 3).map((evt) => (
+                        <div key={evt.id} className="pt-2 border-t border-neutral-100 dark:border-neutral-800 first:border-0 first:pt-0 flex items-center justify-between gap-2 text-xs">
+                          <span className="font-mono font-medium truncate">{evt.action}</span>
+                          <span className="text-neutral-400 font-mono shrink-0">{formatRelativeTime(evt.created_at)}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1319,9 +1342,9 @@ export default function App() {
         {(
           [
             ['home', t(lang, 'nav.home'), Home, 'dashboard'],
-            ['devices', t(lang, 'nav.devices').split(' ')[0], Smartphone, 'devices'],
+            ['devices', t(lang, 'nav.devicesShort'), Smartphone, 'devices'],
             ['activity', t(lang, 'nav.activity'), Activity, 'app-usage'],
-            ['settings', t(lang, 'nav.settings').split(' ')[0], Settings, 'settings'],
+            ['settings', t(lang, 'nav.settingsShort'), Settings, 'settings'],
           ] as const
         ).map(([tabKey, label, Icon, targetPage]) => {
           const active = bottomTabActive(tabKey);
@@ -1329,13 +1352,21 @@ export default function App() {
             <button
               key={tabKey}
               type="button"
+              aria-current={active ? 'page' : undefined}
               onClick={() => navigateTo(targetPage)}
-              className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                active ? 'text-[#F97316]' : 'text-neutral-500 dark:text-neutral-400'
+              className={`relative h-full min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-all duration-200 cursor-pointer ${
+                active
+                  ? 'text-[#F97316]'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span>{label}</span>
+              <span
+                className={`absolute top-0 h-0.5 rounded-full bg-[#F97316] transition-all duration-200 ${
+                  active ? 'w-8 opacity-100' : 'w-0 opacity-0'
+                }`}
+              />
+              <Icon className={`w-5 h-5 transition-transform duration-200 ${active ? 'scale-110' : 'scale-100'}`} />
+              <span className="truncate">{label}</span>
             </button>
           );
         })}

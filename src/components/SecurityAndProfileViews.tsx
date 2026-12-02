@@ -27,6 +27,7 @@ import {
   WorkspaceActionsContext,
 } from '../lib/workspaceService';
 import { AuditLogRecord, DeviceNotification, ParentUser, SessionRecord } from '../types';
+import { PaLogoBadge } from './BrandMark';
 import { ConfirmDialog, useToast } from './FeedbackUi';
 
 export function NotificationsView({
@@ -39,15 +40,21 @@ export function NotificationsView({
   onOpenEmailSettings?: () => void;
 }) {
   const { pushToast } = useToast();
-  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'pairing' | 'security' | 'screen_time'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebouncedValue(searchQuery, 200);
+  const [visibleCount, setVisibleCount] = useState(20);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeviceNotification | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
   const items = notifications.filter((n) => {
     if (filter === 'unread' && n.is_read) return false;
+    if (filter === 'pairing' && !n.event_type.includes('pair') && !n.event_type.includes('device_')) return false;
+    if (filter === 'security' && !n.event_type.includes('security') && n.severity !== 'critical') return false;
+    if (filter === 'screen_time' && !n.event_type.includes('screen') && !n.event_type.includes('limit') && !n.event_type.includes('app')) return false;
     const q = debouncedQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -56,6 +63,7 @@ export function NotificationsView({
       n.event_type.toLowerCase().includes(q)
     );
   });
+  const pagedItems = items.slice(0, visibleCount);
 
   const markRead = async (id: string) => {
     setBusyId(id);
@@ -122,33 +130,45 @@ export function NotificationsView({
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Real-Time Notifications</h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Live Cloud Firestore & Firebase Cloud Messaging alerts for family safety events.
-          </p>
+        <div className="flex items-center gap-3">
+          <PaLogoBadge size="md" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Real-Time Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+            </h1>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
+              Live Cloud Firestore & Firebase Cloud Messaging alerts for family safety events.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex p-1 rounded-xl bg-neutral-200/70 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${
-                filter === 'all' ? 'bg-white dark:bg-[#141417] text-neutral-950 dark:text-white shadow-sm' : 'text-neutral-500'
-              }`}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter('unread')}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${
-                filter === 'unread' ? 'bg-white dark:bg-[#141417] text-neutral-950 dark:text-white shadow-sm' : 'text-neutral-500'
-              }`}
-            >
-              Unread
-            </button>
+          <div className="flex flex-wrap p-1 rounded-xl bg-neutral-200/70 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 gap-1">
+            {(
+              [
+                ['all', 'All'],
+                ['unread', `Unread (${unreadCount})`],
+                ['pairing', 'Pairing'],
+                ['security', 'Security'],
+                ['screen_time', 'Screen Time'],
+              ] as const
+            ).map(([cat, label]) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setFilter(cat);
+                  setVisibleCount(20);
+                }}
+                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                  filter === cat
+                    ? 'bg-white dark:bg-[#141417] text-neutral-950 dark:text-white shadow-sm'
+                    : 'text-neutral-500'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           <button
             type="button"
@@ -200,53 +220,67 @@ export function NotificationsView({
           <p className="text-xs text-neutral-500">No alerts matching this filter.</p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800">
-          {items.map((n) => (
-            <div key={n.id} className="p-4 sm:p-5 flex items-start justify-between gap-4">
-              <div className="space-y-1 min-w-0">
-                <div className="flex items-center gap-2 text-xs">
-                  <span
-                    className={`font-semibold uppercase tracking-wide ${
-                      n.severity === 'critical'
-                        ? 'text-red-600'
-                        : n.severity === 'warning'
-                        ? 'text-[#F97316]'
-                        : 'text-neutral-500'
-                    }`}
-                  >
-                    {n.event_type.replace(/_/g, ' ')}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-neutral-400 font-mono">{formatRelativeTime(n.created_at)}</span>
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800">
+            {pagedItems.map((n) => (
+              <div key={n.id} className="p-4 sm:p-5 flex items-start justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span
+                      className={`font-semibold uppercase tracking-wide ${
+                        n.severity === 'critical'
+                          ? 'text-red-600'
+                          : n.severity === 'warning'
+                          ? 'text-[#F97316]'
+                          : 'text-neutral-500'
+                      }`}
+                    >
+                      {n.event_type.replace(/_/g, ' ')}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-neutral-400 font-mono">{formatRelativeTime(n.created_at)}</span>
+                  </div>
+                  <p className={`text-sm font-semibold ${n.is_read ? 'text-neutral-500 dark:text-neutral-400' : ''}`}>
+                    {n.title}
+                  </p>
+                  <p className="text-xs text-neutral-500 leading-relaxed">{n.message}</p>
                 </div>
-                <p className={`text-sm font-semibold ${n.is_read ? 'text-neutral-500 dark:text-neutral-400' : ''}`}>
-                  {n.title}
-                </p>
-                <p className="text-xs text-neutral-500 leading-relaxed">{n.message}</p>
-              </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!n.is_read && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!n.is_read && (
+                    <button
+                      type="button"
+                      disabled={busyId === n.id}
+                      onClick={() => markRead(n.id)}
+                      className="min-h-[38px] px-3 rounded-lg bg-neutral-100 dark:bg-neutral-900 text-xs font-semibold cursor-pointer"
+                    >
+                      Mark Read
+                    </button>
+                  )}
                   <button
                     type="button"
-                    disabled={busyId === n.id}
-                    onClick={() => markRead(n.id)}
-                    className="min-h-[38px] px-3 rounded-lg bg-neutral-100 dark:bg-neutral-900 text-xs font-semibold cursor-pointer"
+                    onClick={() => setDeleteTarget(n)}
+                    aria-label={`Delete notification ${n.title}`}
+                    className="min-h-[38px] min-w-[38px] rounded-lg border border-neutral-200 dark:border-neutral-800 text-neutral-400 hover:text-red-600 flex items-center justify-center cursor-pointer"
                   >
-                    Mark Read
+                    <Trash2 className="w-4 h-4" />
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(n)}
-                  aria-label={`Delete notification ${n.title}`}
-                  className="min-h-[38px] min-w-[38px] rounded-lg border border-neutral-200 dark:border-neutral-800 text-neutral-400 hover:text-red-600 flex items-center justify-center cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                </div>
               </div>
+            ))}
+          </div>
+
+          {items.length > visibleCount && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 20)}
+                className="min-h-[42px] px-5 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-[#F97316] text-xs font-semibold cursor-pointer"
+              >
+                Load More Alerts ({items.length - visibleCount} remaining)
+              </button>
             </div>
-          ))}
+          )}
         </div>
       )}
 

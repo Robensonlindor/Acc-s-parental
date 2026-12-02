@@ -13,18 +13,20 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data.json();
   } catch {
-    payload = { notification: { title: 'Parental Control Alert', body: event.data.text() } };
+    payload = { notification: { title: 'PARENTAL ACCESS Alert', body: event.data.text() } };
   }
 
   const notification = payload.notification || {};
   const data = payload.data || {};
-  const title = notification.title || data.title || 'Parental Control Alert';
+  const title = notification.title || data.title || 'PARENTAL ACCESS Alert';
   const body = notification.body || data.body || 'Check your family dashboard for details.';
 
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      tag: data.event_type || 'parental-control-alert',
+      icon: '/assets/branding/parental-access-icon.png',
+      badge: '/assets/branding/parental-access-icon.png',
+      tag: data.event_type || 'parental-access-alert',
       data,
     })
   );

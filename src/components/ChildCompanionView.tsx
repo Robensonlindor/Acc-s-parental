@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Eye, Lock, MonitorUp, Shield, Smartphone, Wifi, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, Lock, MonitorUp, Smartphone, Wifi, XCircle } from 'lucide-react';
 import { apiRequest, buildWebSocketUrl } from '../lib/api';
 import { PaLogoBadge } from './BrandMark';
 
@@ -424,7 +424,7 @@ export function ChildCompanionView({ initialToken, onExitToParent }: ChildCompan
 
         {step === 'pending' && (
           <div className="py-6 text-center space-y-3">
-            <Shield className="w-12 h-12 text-[#F97316] mx-auto" />
+            <PaLogoBadge size="xl" className="mx-auto" />
             <h2 className="text-lg font-bold">Awaiting Parent Approval</h2>
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
               Your connection request has been sent to the Admin Dashboard. Keep this screen open — it connects automatically once approved.

@@ -10,7 +10,9 @@ export type TranslationKey =
   | 'nav.notifications'
   | 'nav.settings'
   | 'nav.home'
+  | 'nav.devicesShort'
   | 'nav.activity'
+  | 'nav.settingsShort'
   | 'header.addDevice'
   | 'header.live'
   | 'header.reconnecting'
@@ -46,7 +48,9 @@ const DICTIONARY: Record<AppLanguage, Record<TranslationKey, string>> = {
     'nav.notifications': 'Notifications',
     'nav.settings': 'Settings Center',
     'nav.home': 'Home',
+    'nav.devicesShort': 'Devices',
     'nav.activity': 'Activity',
+    'nav.settingsShort': 'Settings',
     'header.addDevice': 'Add Device',
     'header.live': 'Live',
     'header.reconnecting': 'Offline Reconnecting',
@@ -81,7 +85,9 @@ const DICTIONARY: Record<AppLanguage, Record<TranslationKey, string>> = {
     'nav.notifications': 'Notifications',
     'nav.settings': 'Paramètres',
     'nav.home': 'Accueil',
+    'nav.devicesShort': 'Appareils',
     'nav.activity': 'Activité',
+    'nav.settingsShort': 'Paramètres',
     'header.addDevice': 'Ajouter',
     'header.live': 'En ligne',
     'header.reconnecting': 'Reconnexion...',
@@ -116,7 +122,9 @@ const DICTIONARY: Record<AppLanguage, Record<TranslationKey, string>> = {
     'nav.notifications': 'Notifikasyon',
     'nav.settings': 'Paramèt Konplè',
     'nav.home': 'Akèy',
+    'nav.devicesShort': 'Aparèy',
     'nav.activity': 'Aktivite',
+    'nav.settingsShort': 'Paramèt',
     'header.addDevice': 'Ajoute Aparèy',
     'header.live': 'An liy',
     'header.reconnecting': 'Rekoneksyon...',
