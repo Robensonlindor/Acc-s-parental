@@ -1,0 +1,398 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated parent guardian profile and console preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["parent_admin", "guardian"] },
+        "themePreference": { "type": "string", "enum": ["light", "dark", "system"] },
+        "fcmToken": { "type": "string", "maxLength": 512 },
+        "languagePreference": { "type": "string", "enum": ["en", "fr", "ht"] },
+        "soundEnabled": { "type": "boolean" },
+        "autoSyncEnabled": { "type": "boolean" },
+        "syncIntervalSeconds": { "type": "integer" },
+        "pushNotificationsEnabled": { "type": "boolean" },
+        "privacyRetentionDays": { "type": "integer" },
+        "locationCheckInEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role", "createdAt", "updatedAt"]
+    },
+    "ParentAccount": {
+      "title": "ParentAccount",
+      "description": "Family workspace metadata and security preferences for a parent.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "familyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "twoFactorEnabled": { "type": "boolean" },
+        "appCheckEnforced": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "familyName", "twoFactorEnabled", "createdAt", "updatedAt"]
+    },
+    "AuthorizedGuardian": {
+      "title": "AuthorizedGuardian",
+      "description": "Additional authorized co-parent or trusted family guardian invited by the primary administrator.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["co_parent", "guardian"] },
+        "permissions": { "type": "string", "enum": ["full_control", "view_and_limits", "alerts_only"] },
+        "status": { "type": "string", "enum": ["active", "pending", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "name", "email", "role", "permissions", "status", "createdAt", "updatedAt"]
+    },
+    "ChildDevice": {
+      "title": "ChildDevice",
+      "description": "Enrolled Android child device managed by a parent account.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "childName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "deviceModel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "androidVersion": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "batteryLevel": { "type": "integer" },
+        "isCharging": { "type": "boolean" },
+        "networkType": { "type": "string", "maxLength": 40 },
+        "internetConnected": { "type": "boolean" },
+        "onlineStatus": { "type": "string", "enum": ["online", "offline", "paused"] },
+        "availableStorageMb": { "type": "integer" },
+        "totalStorageMb": { "type": "integer" },
+        "ageRatingLimit": { "type": "integer" },
+        "telemetryReported": { "type": "boolean" },
+        "lastSyncAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "deviceName", "childName", "deviceModel", "androidVersion", "batteryLevel", "onlineStatus", "createdAt", "updatedAt"]
+    },
+    "DevicePairingRequest": {
+      "title": "DevicePairingRequest",
+      "description": "Expiring one-time device pairing URL and approval state.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "oneTimeCode": { "type": "string", "minLength": 6, "maxLength": 12 },
+        "pairingToken": { "type": "string", "minLength": 10, "maxLength": 128 },
+        "pairingUrl": { "type": "string", "maxLength": 500 },
+        "suggestedChildName": { "type": "string", "maxLength": 60 },
+        "claimedDeviceName": { "type": "string", "maxLength": 80 },
+        "claimedDeviceModel": { "type": "string", "maxLength": 80 },
+        "claimedAndroidVersion": { "type": "string", "maxLength": 50 },
+        "status": { "type": "string", "enum": ["awaiting_scan", "pending_authorization", "approved", "rejected", "expired"] },
+        "approvedDeviceId": { "type": "string", "maxLength": 128 },
+        "expiresAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "oneTimeCode", "pairingToken", "status", "expiresAtMs", "createdAt", "updatedAt"]
+    },
+    "DeviceSession": {
+      "title": "DeviceSession",
+      "description": "Active or revoked admin and child device session record.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "sessionType": { "type": "string", "enum": ["admin_web", "admin_mobile", "child_device"] },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["active", "revoked", "expired"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "sessionType", "deviceLabel", "status", "createdAt", "updatedAt"]
+    },
+    "DeviceActivity": {
+      "title": "DeviceActivity",
+      "description": "Daily and weekly device activity summary points.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dayLabel": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "dayOrder": { "type": "integer" },
+        "minutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "deviceId", "dayLabel", "dayOrder", "minutes", "createdAt", "updatedAt"]
+    },
+    "AppUsage": {
+      "title": "AppUsage",
+      "description": "Authorized application foreground usage duration synced from Android UsageStatsManager.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 50 },
+        "iconColor": { "type": "string", "maxLength": 20 },
+        "dailyMinutes": { "type": "integer" },
+        "weeklyMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "deviceId", "packageName", "appName", "dailyMinutes", "weeklyMinutes", "createdAt", "updatedAt"]
+    },
+    "ScreenTimeRule": {
+      "title": "ScreenTimeRule",
+      "description": "Daily screen time limits, bedtime schedules, school hours, and break reminders.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dailyLimitMinutes": { "type": "integer" },
+        "usedTodayMinutes": { "type": "integer" },
+        "bedtimeEnabled": { "type": "boolean" },
+        "bedtimeStart": { "type": "string", "maxLength": 10 },
+        "bedtimeEnd": { "type": "string", "maxLength": 10 },
+        "schoolTimeEnabled": { "type": "boolean" },
+        "schoolTimeStart": { "type": "string", "maxLength": 10 },
+        "schoolTimeEnd": { "type": "string", "maxLength": 10 },
+        "breakReminderMinutes": { "type": "integer" },
+        "isDeviceLocked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "deviceId", "dailyLimitMinutes", "usedTodayMinutes", "bedtimeEnabled", "schoolTimeEnabled", "isDeviceLocked", "createdAt", "updatedAt"]
+    },
+    "ApplicationRestriction": {
+      "title": "ApplicationRestriction",
+      "description": "Allowed, blocked, or daily-limited policy for an Android package.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "appName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["allowed", "blocked", "limited"] },
+        "dailyLimitMinutes": { "type": "integer" },
+        "ageRating": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "deviceId", "packageName", "appName", "status", "ageRating", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Real-time parental control alert and FCM delivery status.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "eventType", "severity", "title", "message", "isRead", "createdAt", "updatedAt"]
+    },
+    "ScreenSharingSession": {
+      "title": "ScreenSharingSession",
+      "description": "Explicitly consented WebRTC MediaProjection screen sharing session.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["requested", "accepted", "active", "rejected", "ended"] },
+        "qualityPreset": { "type": "string", "enum": ["auto", "720p", "480p", "360p"] },
+        "latencyMs": { "type": "integer" },
+        "bitrateKbps": { "type": "integer" },
+        "endReason": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "deviceId", "status", "qualityPreset", "createdAt", "updatedAt"]
+    },
+    "SecurityLog": {
+      "title": "SecurityLog",
+      "description": "Immutable security and configuration audit log entry.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "resourceType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "resourceId": { "type": "string", "maxLength": 160 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["parentId", "action", "resourceType", "createdAt"]
+    },
+    "EmailSettings": {
+      "title": "EmailSettings",
+      "description": "Administrator Gmail notification preferences and verification state (no passwords or tokens).",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notificationEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "emailVerified": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified"] },
+        "enabled": { "type": "boolean" },
+        "gmailAuthorized": { "type": "boolean" },
+        "digestMode": { "type": "string", "enum": ["instant", "critical_only", "daily_summary"] },
+        "notifyPairingRequested": { "type": "boolean" },
+        "notifyDeviceConnected": { "type": "boolean" },
+        "notifyDeviceDisconnected": { "type": "boolean" },
+        "notifySecurityAlert": { "type": "boolean" },
+        "notifyScreenTimeLimit": { "type": "boolean" },
+        "notifyParentalAlert": { "type": "boolean" },
+        "notifyAccountRegistered": { "type": "boolean" },
+        "notifyPasswordReset": { "type": "boolean" },
+        "notifySecurityChange": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "parentId",
+        "notificationEmail",
+        "emailVerified",
+        "verificationStatus",
+        "enabled",
+        "gmailAuthorized",
+        "digestMode",
+        "notifyPairingRequested",
+        "notifyDeviceConnected",
+        "notifyDeviceDisconnected",
+        "notifySecurityAlert",
+        "notifyScreenTimeLimit",
+        "notifyParentalAlert",
+        "notifyAccountRegistered",
+        "notifyPasswordReset",
+        "notifySecurityChange",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmailDeliveryLog": {
+      "title": "EmailDeliveryLog",
+      "description": "Deduplicated email delivery status log for parental and security alerts.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "pairing_requested",
+            "device_connected",
+            "device_disconnected",
+            "security_alert",
+            "screen_time_limit_reached",
+            "parental_control_alert",
+            "account_registered",
+            "password_reset_requested",
+            "security_change",
+            "email_verification",
+            "test_email"
+          ]
+        },
+        "eventKey": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "sent", "retrying", "failed", "skipped_disabled", "skipped_unverified"]
+        },
+        "attempts": { "type": "integer" },
+        "provider": { "type": "string", "enum": ["gmail_oauth", "gmail_api_user", "cloud_functions_gmail"] },
+        "providerMessageId": { "type": "string", "maxLength": 160 },
+        "errorMessage": { "type": "string", "maxLength": 400 },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "parentId",
+        "recipientEmail",
+        "eventType",
+        "eventKey",
+        "subject",
+        "status",
+        "attempts",
+        "provider",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Parent user profiles strictly isolated by owner UID."
+    },
+    "/parent_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/ParentAccount" },
+      "description": "Parent workspace settings strictly isolated by owner UID."
+    },
+    "/authorized_guardians/{guardianId}": {
+      "schema": { "$ref": "#/entities/AuthorizedGuardian" },
+      "description": "Co-parents and guardians authorized within a parent family workspace."
+    },
+    "/child_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/ChildDevice" },
+      "description": "Managed child Android devices scoped to parentId."
+    },
+    "/device_pairing_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/DevicePairingRequest" },
+      "description": "Expiring one-time device pairing requests scoped to parentId."
+    },
+    "/device_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/DeviceSession" },
+      "description": "Admin and child device sessions scoped to parentId."
+    },
+    "/device_activity/{activityId}": {
+      "schema": { "$ref": "#/entities/DeviceActivity" },
+      "description": "Daily and weekly device activity records scoped to parentId."
+    },
+    "/app_usage/{usageId}": {
+      "schema": { "$ref": "#/entities/AppUsage" },
+      "description": "App usage duration records scoped to parentId."
+    },
+    "/screen_time_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/ScreenTimeRule" },
+      "description": "Device screen time limits and schedules scoped to parentId."
+    },
+    "/application_restrictions/{restrictionId}": {
+      "schema": { "$ref": "#/entities/ApplicationRestriction" },
+      "description": "Package allow/block/limit rules scoped to parentId."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Parental alert notifications scoped to parentId."
+    },
+    "/screen_sharing_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ScreenSharingSession" },
+      "description": "WebRTC screen sharing session states scoped to parentId."
+    },
+    "/security_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SecurityLog" },
+      "description": "Immutable security audit log records scoped to parentId."
+    },
+    "/email_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/EmailSettings" },
+      "description": "Parent administrator email notification preferences strictly isolated by owner UID."
+    },
+    "/email_delivery_logs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailDeliveryLog" },
+      "description": "Deduplicated email delivery status and retry records scoped to parentId."
+    }
+  }
+}

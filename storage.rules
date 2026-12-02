@@ -1,0 +1,21 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Parent and child profile avatars strictly isolated per parent UID
+    match /families/{parentId}/{fileName} {
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == parentId;
+      allow write: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == parentId
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+  }
+}

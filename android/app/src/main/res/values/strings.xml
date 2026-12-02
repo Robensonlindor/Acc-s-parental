@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PARENTAL ACCESS</string>
+    <string name="app_initials">PA</string>
+    <string name="permissions_title">Permissions &amp; Transparency</string>
+    <string name="pairing_prompt_title">Pair Child Android Device</string>
+    <string name="sync_status_live">Live Synced</string>
+    <string name="sync_status_last_known">Last Known</string>
+    <string name="sync_status_awaiting">Awaiting First Telemetry Sync</string>
+</resources>

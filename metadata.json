@@ -1,0 +1,8 @@
+{
+  "name": "Parental Control System",
+  "description": "Remote family management and Android parental control platform with secure device pairing, WebRTC screen monitoring, app limits, screen time schedules, and 2FA security.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

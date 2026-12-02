@@ -1,0 +1,707 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Global Safety Net (Default Deny)
+    // ------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // ------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Supports both standalone creates and atomic writeBatch creates
+    function ownsChildDevice(deviceId) {
+      return isValidId(deviceId)
+        && existsAfter(/databases/$(database)/documents/child_devices/$(deviceId))
+        && getAfter(/databases/$(database)/documents/child_devices/$(deviceId)).data.parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // Validation Blueprints (All 15 Collections)
+    // ------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'avatarUrl', 'role', 'themePreference', 'fcmToken',
+          'languagePreference', 'soundEnabled', 'autoSyncEnabled', 'syncIntervalSeconds',
+          'pushNotificationsEnabled', 'privacyRetentionDays', 'locationCheckInEnabled',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isNonEmptyString(data.email, 200)
+        && isNonEmptyString(data.fullName, 100)
+        && data.role == 'parent_admin'
+        && isOptionalString(data, 'avatarUrl', 500)
+        && (!('themePreference' in data) || data.themePreference in ['light', 'dark', 'system'])
+        && isOptionalString(data, 'fcmToken', 512)
+        && (!('languagePreference' in data) || data.languagePreference in ['en', 'fr', 'ht'])
+        && (!('soundEnabled' in data) || data.soundEnabled is bool)
+        && (!('autoSyncEnabled' in data) || data.autoSyncEnabled is bool)
+        && (!('syncIntervalSeconds' in data) || (data.syncIntervalSeconds is int && data.syncIntervalSeconds >= 10 && data.syncIntervalSeconds <= 300))
+        && (!('pushNotificationsEnabled' in data) || data.pushNotificationsEnabled is bool)
+        && (!('privacyRetentionDays' in data) || (data.privacyRetentionDays is int && data.privacyRetentionDays >= 7 && data.privacyRetentionDays <= 365))
+        && (!('locationCheckInEnabled' in data) || data.locationCheckInEnabled is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidParentAccount(data, accountId) {
+      return data.keys().hasAll(['parentId', 'familyName', 'twoFactorEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'familyName', 'twoFactorEnabled', 'appCheckEnforced', 'createdAt', 'updatedAt'])
+        && data.parentId == accountId
+        && data.parentId == request.auth.uid
+        && isNonEmptyString(data.familyName, 100)
+        && data.twoFactorEnabled is bool
+        && (!('appCheckEnforced' in data) || data.appCheckEnforced is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuthorizedGuardian(data) {
+      return data.keys().hasAll(['parentId', 'name', 'email', 'role', 'permissions', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'name', 'email', 'role', 'permissions', 'status', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isNonEmptyString(data.name, 100)
+        && isNonEmptyString(data.email, 200)
+        && data.role in ['co_parent', 'guardian']
+        && data.permissions in ['full_control', 'view_and_limits', 'alerts_only']
+        && data.status in ['active', 'pending', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChildDevice(data) {
+      return data.keys().hasAll(['parentId', 'deviceName', 'childName', 'deviceModel', 'androidVersion', 'batteryLevel', 'onlineStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'parentId', 'deviceName', 'childName', 'avatarUrl', 'deviceModel', 'androidVersion',
+          'batteryLevel', 'isCharging', 'networkType', 'internetConnected', 'onlineStatus',
+          'availableStorageMb', 'totalStorageMb', 'ageRatingLimit', 'telemetryReported', 'lastSyncAt', 'createdAt', 'updatedAt'
+        ])
+        && data.parentId == request.auth.uid
+        && isNonEmptyString(data.deviceName, 80)
+        && isNonEmptyString(data.childName, 60)
+        && isOptionalString(data, 'avatarUrl', 500)
+        && isNonEmptyString(data.deviceModel, 80)
+        && isNonEmptyString(data.androidVersion, 50)
+        && data.batteryLevel is int && data.batteryLevel >= 0 && data.batteryLevel <= 100
+        && (!('isCharging' in data) || data.isCharging is bool)
+        && isOptionalString(data, 'networkType', 40)
+        && (!('internetConnected' in data) || data.internetConnected is bool)
+        && data.onlineStatus in ['online', 'offline', 'paused']
+        && (!('availableStorageMb' in data) || (data.availableStorageMb is int && data.availableStorageMb >= 0))
+        && (!('totalStorageMb' in data) || (data.totalStorageMb is int && data.totalStorageMb >= 0))
+        && (!('ageRatingLimit' in data) || (data.ageRatingLimit is int && data.ageRatingLimit >= 4 && data.ageRatingLimit <= 18))
+        && (!('telemetryReported' in data) || data.telemetryReported is bool)
+        && (!('lastSyncAt' in data) || data.lastSyncAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPairingRequest(data) {
+      return data.keys().hasAll(['parentId', 'oneTimeCode', 'pairingToken', 'status', 'expiresAtMs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'parentId', 'oneTimeCode', 'pairingToken', 'pairingUrl', 'suggestedChildName',
+          'claimedDeviceName', 'claimedDeviceModel', 'claimedAndroidVersion',
+          'status', 'approvedDeviceId', 'expiresAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.parentId == request.auth.uid
+        && isNonEmptyString(data.oneTimeCode, 12)
+        && isNonEmptyString(data.pairingToken, 128)
+        && isOptionalString(data, 'pairingUrl', 500)
+        && isOptionalString(data, 'suggestedChildName', 60)
+        && isOptionalString(data, 'claimedDeviceName', 80)
+        && isOptionalString(data, 'claimedDeviceModel', 80)
+        && isOptionalString(data, 'claimedAndroidVersion', 50)
+        && data.status in ['awaiting_scan', 'pending_authorization', 'approved', 'rejected', 'expired']
+        && isOptionalString(data, 'approvedDeviceId', 128)
+        && data.expiresAtMs is int
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceSession(data) {
+      return data.keys().hasAll(['parentId', 'sessionType', 'deviceLabel', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'deviceId', 'sessionType', 'deviceLabel', 'status', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isOptionalString(data, 'deviceId', 128)
+        && data.sessionType in ['admin_web', 'admin_mobile', 'child_device']
+        && isNonEmptyString(data.deviceLabel, 100)
+        && data.status in ['active', 'revoked', 'expired']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceActivity(data) {
+      return data.keys().hasAll(['parentId', 'deviceId', 'dayLabel', 'dayOrder', 'minutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'deviceId', 'dayLabel', 'dayOrder', 'minutes', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isValidId(data.deviceId)
+        && isNonEmptyString(data.dayLabel, 12)
+        && data.dayOrder is int && data.dayOrder >= 1 && data.dayOrder <= 7
+        && data.minutes is int && data.minutes >= 0 && data.minutes <= 1440
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppUsage(data) {
+      return data.keys().hasAll(['parentId', 'deviceId', 'packageName', 'appName', 'dailyMinutes', 'weeklyMinutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'deviceId', 'packageName', 'appName', 'category', 'iconColor', 'dailyMinutes', 'weeklyMinutes', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isValidId(data.deviceId)
+        && isNonEmptyString(data.packageName, 160)
+        && isNonEmptyString(data.appName, 100)
+        && isOptionalString(data, 'category', 50)
+        && isOptionalString(data, 'iconColor', 20)
+        && data.dailyMinutes is int && data.dailyMinutes >= 0 && data.dailyMinutes <= 1440
+        && data.weeklyMinutes is int && data.weeklyMinutes >= 0 && data.weeklyMinutes <= 10080
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScreenTimeRule(data) {
+      return data.keys().hasAll(['parentId', 'deviceId', 'dailyLimitMinutes', 'usedTodayMinutes', 'bedtimeEnabled', 'schoolTimeEnabled', 'isDeviceLocked', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'parentId', 'deviceId', 'dailyLimitMinutes', 'usedTodayMinutes',
+          'bedtimeEnabled', 'bedtimeStart', 'bedtimeEnd',
+          'schoolTimeEnabled', 'schoolTimeStart', 'schoolTimeEnd',
+          'breakReminderMinutes', 'isDeviceLocked', 'createdAt', 'updatedAt'
+        ])
+        && data.parentId == request.auth.uid
+        && isValidId(data.deviceId)
+        && data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 15 && data.dailyLimitMinutes <= 1440
+        && data.usedTodayMinutes is int && data.usedTodayMinutes >= 0 && data.usedTodayMinutes <= 1440
+        && data.bedtimeEnabled is bool
+        && isOptionalString(data, 'bedtimeStart', 10)
+        && isOptionalString(data, 'bedtimeEnd', 10)
+        && data.schoolTimeEnabled is bool
+        && isOptionalString(data, 'schoolTimeStart', 10)
+        && isOptionalString(data, 'schoolTimeEnd', 10)
+        && (!('breakReminderMinutes' in data) || (data.breakReminderMinutes is int && data.breakReminderMinutes >= 0 && data.breakReminderMinutes <= 240))
+        && data.isDeviceLocked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApplicationRestriction(data) {
+      return data.keys().hasAll(['parentId', 'deviceId', 'packageName', 'appName', 'status', 'ageRating', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'deviceId', 'packageName', 'appName', 'status', 'dailyLimitMinutes', 'ageRating', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isValidId(data.deviceId)
+        && isNonEmptyString(data.packageName, 160)
+        && isNonEmptyString(data.appName, 100)
+        && data.status in ['allowed', 'blocked', 'limited']
+        && (!('dailyLimitMinutes' in data) || (data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 5 && data.dailyLimitMinutes <= 1440))
+        && data.ageRating is int && data.ageRating >= 4 && data.ageRating <= 18
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['parentId', 'eventType', 'severity', 'title', 'message', 'isRead', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'deviceId', 'eventType', 'severity', 'title', 'message', 'isRead', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isOptionalString(data, 'deviceId', 128)
+        && isNonEmptyString(data.eventType, 60)
+        && data.severity in ['info', 'warning', 'critical']
+        && isNonEmptyString(data.title, 140)
+        && isNonEmptyString(data.message, 500)
+        && data.isRead is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScreenSharingSession(data) {
+      return data.keys().hasAll(['parentId', 'deviceId', 'status', 'qualityPreset', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'deviceId', 'status', 'qualityPreset', 'latencyMs', 'bitrateKbps', 'endReason', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isValidId(data.deviceId)
+        && data.status in ['requested', 'accepted', 'active', 'rejected', 'ended']
+        && data.qualityPreset in ['auto', '720p', '480p', '360p']
+        && (!('latencyMs' in data) || (data.latencyMs is int && data.latencyMs >= 0))
+        && (!('bitrateKbps' in data) || (data.bitrateKbps is int && data.bitrateKbps >= 0))
+        && isOptionalString(data, 'endReason', 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityLog(data) {
+      return data.keys().hasAll(['parentId', 'action', 'resourceType', 'createdAt'])
+        && data.keys().hasOnly(['parentId', 'actorEmail', 'action', 'resourceType', 'resourceId', 'details', 'createdAt'])
+        && data.parentId == request.auth.uid
+        && isOptionalString(data, 'actorEmail', 200)
+        && isNonEmptyString(data.action, 100)
+        && isNonEmptyString(data.resourceType, 60)
+        && isOptionalString(data, 'resourceId', 160)
+        && isOptionalString(data, 'details', 400)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEmailSettings(data, settingId) {
+      return data.keys().hasAll([
+          'parentId', 'notificationEmail', 'emailVerified', 'verificationStatus', 'enabled',
+          'gmailAuthorized', 'digestMode', 'notifyPairingRequested', 'notifyDeviceConnected',
+          'notifyDeviceDisconnected', 'notifySecurityAlert', 'notifyScreenTimeLimit',
+          'notifyParentalAlert', 'notifyAccountRegistered', 'notifyPasswordReset',
+          'notifySecurityChange', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'parentId', 'notificationEmail', 'emailVerified', 'verificationStatus', 'enabled',
+          'gmailAuthorized', 'digestMode', 'notifyPairingRequested', 'notifyDeviceConnected',
+          'notifyDeviceDisconnected', 'notifySecurityAlert', 'notifyScreenTimeLimit',
+          'notifyParentalAlert', 'notifyAccountRegistered', 'notifyPasswordReset',
+          'notifySecurityChange', 'createdAt', 'updatedAt'
+        ])
+        && data.parentId == settingId
+        && data.parentId == request.auth.uid
+        && isNonEmptyString(data.notificationEmail, 200)
+        && data.emailVerified is bool
+        && data.verificationStatus in ['unverified', 'pending', 'verified']
+        && data.enabled is bool
+        && data.gmailAuthorized is bool
+        && data.digestMode in ['instant', 'critical_only', 'daily_summary']
+        && data.notifyPairingRequested is bool
+        && data.notifyDeviceConnected is bool
+        && data.notifyDeviceDisconnected is bool
+        && data.notifySecurityAlert is bool
+        && data.notifyScreenTimeLimit is bool
+        && data.notifyParentalAlert is bool
+        && data.notifyAccountRegistered is bool
+        && data.notifyPasswordReset is bool
+        && data.notifySecurityChange is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmailDeliveryLog(data) {
+      return data.keys().hasAll(['parentId', 'recipientEmail', 'eventType', 'eventKey', 'subject', 'status', 'attempts', 'provider', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['parentId', 'recipientEmail', 'eventType', 'eventKey', 'subject', 'status', 'attempts', 'provider', 'providerMessageId', 'errorMessage', 'deviceId', 'createdAt', 'updatedAt'])
+        && data.parentId == request.auth.uid
+        && isNonEmptyString(data.recipientEmail, 200)
+        && data.eventType in [
+          'pairing_requested', 'device_connected', 'device_disconnected', 'security_alert',
+          'screen_time_limit_reached', 'parental_control_alert', 'account_registered',
+          'password_reset_requested', 'security_change', 'email_verification', 'test_email'
+        ]
+        && isNonEmptyString(data.eventKey, 160)
+        && isNonEmptyString(data.subject, 200)
+        && data.status in ['pending', 'sent', 'retrying', 'failed', 'skipped_disabled', 'skipped_unverified']
+        && data.attempts is int && data.attempts >= 0 && data.attempts <= 20
+        && data.provider in ['gmail_oauth', 'gmail_api_user', 'cloud_functions_gmail']
+        && isOptionalString(data, 'providerMessageId', 160)
+        && isOptionalString(data, 'errorMessage', 400)
+        && isOptionalString(data, 'deviceId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------------
+    // Startup Connection Probe Document (Non-PII)
+    // ------------------------------------------------------------------------
+    match /test/{testId} {
+      allow get: if testId == 'connection';
+      allow list, write: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // 1. Users Collection (Strict PII Isolation)
+    // ------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isVerifiedUser() && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'email', 'avatarUrl', 'themePreference', 'fcmToken',
+          'languagePreference', 'soundEnabled', 'autoSyncEnabled', 'syncIntervalSeconds',
+          'pushNotificationsEnabled', 'privacyRetentionDays', 'locationCheckInEnabled',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. Parent Accounts
+    // ------------------------------------------------------------------------
+    match /parent_accounts/{accountId} {
+      allow get: if isValidId(accountId) && isOwner(accountId);
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(accountId)
+        && isOwner(accountId)
+        && isValidParentAccount(incoming(), accountId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(accountId)
+        && isOwner(accountId)
+        && isValidParentAccount(incoming(), accountId)
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['familyName', 'twoFactorEnabled', 'appCheckEnforced', 'updatedAt']);
+      allow delete: if isValidId(accountId) && isOwner(accountId);
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. Authorized Guardians (Co-Parents & Secondary Guardians)
+    // ------------------------------------------------------------------------
+    match /authorized_guardians/{guardianId} {
+      allow get: if isValidId(guardianId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(guardianId)
+        && isVerifiedUser()
+        && isValidAuthorizedGuardian(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(guardianId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidAuthorizedGuardian(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'permissions', 'status', 'updatedAt']);
+      allow delete: if isValidId(guardianId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. Child Devices
+    // ------------------------------------------------------------------------
+    match /child_devices/{deviceId} {
+      allow get: if isValidId(deviceId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(deviceId)
+        && isVerifiedUser()
+        && isValidChildDevice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(deviceId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidChildDevice(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'childName', 'avatarUrl', 'ageRatingLimit', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['batteryLevel', 'isCharging', 'networkType', 'internetConnected', 'onlineStatus', 'availableStorageMb', 'totalStorageMb', 'telemetryReported', 'lastSyncAt', 'updatedAt'])
+        );
+      allow delete: if isValidId(deviceId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. Device Pairing Requests (Terminal State Locking)
+    // ------------------------------------------------------------------------
+    match /device_pairing_requests/{requestId} {
+      allow get: if isValidId(requestId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && isValidPairingRequest(incoming())
+        && incoming().status == 'awaiting_scan'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && existing().status in ['awaiting_scan', 'pending_authorization']
+        && isValidPairingRequest(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().oneTimeCode == existing().oneTimeCode
+        && incoming().pairingToken == existing().pairingToken
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().status == 'awaiting_scan' && incoming().status in ['pending_authorization', 'expired']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedDeviceName', 'claimedDeviceModel', 'claimedAndroidVersion', 'updatedAt']))
+          || (existing().status == 'pending_authorization' && incoming().status in ['approved', 'rejected', 'expired']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedDeviceId', 'updatedAt']))
+        );
+      allow delete: if isValidId(requestId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. Device Sessions
+    // ------------------------------------------------------------------------
+    match /device_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidDeviceSession(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && existing().status == 'active'
+        && isValidDeviceSession(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(sessionId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 7. Device Activity (Relational Master Gate)
+    // ------------------------------------------------------------------------
+    match /device_activity/{activityId} {
+      allow get: if isValidId(activityId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(activityId)
+        && isVerifiedUser()
+        && isValidDeviceActivity(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsChildDevice(incoming().deviceId);
+      allow update: if isValidId(activityId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidDeviceActivity(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().deviceId == existing().deviceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['minutes', 'updatedAt']);
+      allow delete: if isValidId(activityId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 8. App Usage (Relational Master Gate)
+    // ------------------------------------------------------------------------
+    match /app_usage/{usageId} {
+      allow get: if isValidId(usageId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(usageId)
+        && isVerifiedUser()
+        && isValidAppUsage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsChildDevice(incoming().deviceId);
+      allow update: if isValidId(usageId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidAppUsage(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().deviceId == existing().deviceId
+        && incoming().packageName == existing().packageName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dailyMinutes', 'weeklyMinutes', 'updatedAt']);
+      allow delete: if isValidId(usageId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 9. Screen Time Rules (Relational Master Gate)
+    // ------------------------------------------------------------------------
+    match /screen_time_rules/{ruleId} {
+      allow get: if isValidId(ruleId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(ruleId)
+        && isVerifiedUser()
+        && isValidScreenTimeRule(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsChildDevice(incoming().deviceId);
+      allow update: if isValidId(ruleId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidScreenTimeRule(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().deviceId == existing().deviceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dailyLimitMinutes', 'usedTodayMinutes', 'bedtimeEnabled', 'bedtimeStart', 'bedtimeEnd',
+          'schoolTimeEnabled', 'schoolTimeStart', 'schoolTimeEnd', 'breakReminderMinutes',
+          'isDeviceLocked', 'updatedAt'
+        ]);
+      allow delete: if isValidId(ruleId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 10. Application Restrictions (Relational Master Gate)
+    // ------------------------------------------------------------------------
+    match /application_restrictions/{restrictionId} {
+      allow get: if isValidId(restrictionId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(restrictionId)
+        && isVerifiedUser()
+        && isValidApplicationRestriction(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsChildDevice(incoming().deviceId);
+      allow update: if isValidId(restrictionId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidApplicationRestriction(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().deviceId == existing().deviceId
+        && incoming().packageName == existing().packageName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dailyLimitMinutes', 'ageRating', 'updatedAt']);
+      allow delete: if isValidId(restrictionId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 11. Notifications
+    // ------------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(notificationId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidNotification(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt']);
+      allow delete: if isValidId(notificationId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 12. Screen Sharing Sessions (Terminal State Locking)
+    // ------------------------------------------------------------------------
+    match /screen_sharing_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidScreenSharingSession(incoming())
+        && incoming().status == 'requested'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsChildDevice(incoming().deviceId);
+      allow update: if isValidId(sessionId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && existing().status in ['requested', 'accepted', 'active']
+        && isValidScreenSharingSession(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().deviceId == existing().deviceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'latencyMs', 'bitrateKbps', 'endReason', 'updatedAt']);
+      allow delete: if isValidId(sessionId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------------
+    // 13. Security Logs (Append-Only Immutable Audit Trail)
+    // ------------------------------------------------------------------------
+    match /security_logs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidSecurityLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // 14. Email Settings (Strict Owner Isolation + Email Verification Gate)
+    // ------------------------------------------------------------------------
+    match /email_settings/{settingId} {
+      allow get: if isValidId(settingId) && isOwner(settingId);
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(settingId)
+        && isOwner(settingId)
+        && isValidEmailSettings(incoming(), settingId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId)
+        && isOwner(settingId)
+        && isValidEmailSettings(incoming(), settingId)
+        && incoming().parentId == existing().parentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'notificationEmail', 'emailVerified', 'verificationStatus', 'enabled',
+          'gmailAuthorized', 'digestMode', 'notifyPairingRequested', 'notifyDeviceConnected',
+          'notifyDeviceDisconnected', 'notifySecurityAlert', 'notifyScreenTimeLimit',
+          'notifyParentalAlert', 'notifyAccountRegistered', 'notifyPasswordReset',
+          'notifySecurityChange', 'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isOwner(settingId);
+    }
+
+    // ------------------------------------------------------------------------
+    // 15. Email Delivery Logs (Deduplicated Delivery History)
+    // ------------------------------------------------------------------------
+    match /email_delivery_logs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.parentId == request.auth.uid;
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidEmailDeliveryLog(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(logId)
+        && isVerifiedUser()
+        && existing().parentId == request.auth.uid
+        && isValidEmailDeliveryLog(incoming())
+        && incoming().parentId == existing().parentId
+        && incoming().eventKey == existing().eventKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'attempts', 'provider', 'providerMessageId', 'errorMessage', 'updatedAt'
+        ]);
+      allow delete: if isValidId(logId) && isVerifiedUser() && existing().parentId == request.auth.uid;
+    }
+  }
+}

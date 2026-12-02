@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface_dark"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/permissions_title"
+            android:textColor="@color/text_light"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="PARENTAL ACCESS requests explicit Android OS consent for every supervision capability. No Accessibility Services or hidden capture are used."
+            android:textColor="@color/text_muted"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvUsageAccessState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@color/surface_card"
+            android:padding="14dp"
+            android:text="Usage Access: Checking..."
+            android:textColor="@color/text_light"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnGrantUsageAccess"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/brand_orange"
+            android:text="Open Usage Access Settings"
+            android:textColor="@color/text_light" />
+
+        <TextView
+            android:id="@+id/tvDeviceAdminState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@color/surface_card"
+            android:padding="14dp"
+            android:text="Device Admin: Checking..."
+            android:textColor="@color/text_light"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnEnableDeviceAdmin"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/surface_card"
+            android:text="Configure Device Admin"
+            android:textColor="@color/text_light" />
+
+        <Button
+            android:id="@+id/btnRequestNotifications"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="14dp"
+            android:backgroundTint="@color/surface_card"
+            android:text="Allow Family Notifications"
+            android:textColor="@color/text_light" />
+
+        <Button
+            android:id="@+id/btnBackMain"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="20dp"
+            android:backgroundTint="@color/brand_orange"
+            android:text="Back to Console"
+            android:textColor="@color/text_light" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+
+# Gradle wrapper script for PARENTAL ACCESS Android app.
+# Resolves GRADLE_HOME or runs gradle from PATH; CI uses gradle/actions/setup-gradle@v4 (Gradle 8.9).
+
+DIRNAME=$(dirname "$0")
+APP_HOME=$(cd "$DIRNAME" && pwd)
+
+if command -v gradle >/dev/null 2>&1; then
+  exec gradle -p "$APP_HOME" "$@"
+fi
+
+echo "Gradle binary not found on PATH. Install Gradle 8.9 or run via gradle/actions/setup-gradle@v4." >&2
+exit 1

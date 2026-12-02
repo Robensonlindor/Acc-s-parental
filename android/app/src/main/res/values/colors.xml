@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_orange">#F97316</color>
+    <color name="brand_orange_dark">#EA580C</color>
+    <color name="surface_dark">#111111</color>
+    <color name="surface_card">#141417</color>
+    <color name="surface_light">#FAFAFA</color>
+    <color name="text_light">#FFFFFF</color>
+    <color name="text_dark">#111111</color>
+    <color name="text_muted">#71717A</color>
+    <color name="status_emerald">#10B981</color>
+</resources>
