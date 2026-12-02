@@ -1,0 +1,31 @@
+{
+  "appName": "PARENTAL ACCESS",
+  "initials": "PA",
+  "packageId": "com.parentalcontrol.app",
+  "version": "1.0.0",
+  "tag": "v1.0.0",
+  "versionCode": 1,
+  "releaseStatus": "preparing",
+  "releaseDate": null,
+  "buildDate": null,
+  "androidCompatibility": "Android 8.0 Oreo (API 26) – Android 15 (API 35)",
+  "minSdk": 26,
+  "targetSdk": 35,
+  "repository": null,
+  "apkFileName": null,
+  "apkSizeBytes": null,
+  "apkSizeFormatted": null,
+  "apkSha256": null,
+  "signed": false,
+  "downloadUrl": null,
+  "releasePageUrl": null,
+  "upcomingChangelog": [
+    "Official PARENTAL ACCESS (PA) brand identity (#F97316 orange, #111111 deep black, #FFFFFF white) with adaptive Android launcher icon and splash screen.",
+    "Real-time Cloud Firestore device telemetry, battery/network monitoring, app usage stats, and instant parent dashboard synchronization.",
+    "Secure one-time 6-digit pairing links and QR code enrollment with explicit guardian approval.",
+    "Screen time daily limits, bedtime/school schedules, per-app restrictions, and DevicePolicyManager remote lock.",
+    "Consented WebRTC live screen sharing with persistent Android foreground service notification (MediaProjectionService).",
+    "Firebase Cloud Messaging push alerts and automated Gmail API HTML security/activity email notifications."
+  ],
+  "releases": []
+}
